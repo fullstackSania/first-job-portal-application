@@ -1,0 +1,3 @@
+-- Job Portal Backup  |  2026-06-07 18:52:08.547311
+SET FOREIGN_KEY_CHECKS=0;
+

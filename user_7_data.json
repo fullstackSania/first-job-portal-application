@@ -1,0 +1,42 @@
+{
+  "user": {
+    "user_id": 7,
+    "email": "ahmad@khan.com",
+    "password": "306098fa01257f8e4809cbdfca258d8c22c7fb12937cc2616ef06aa20fd8008e",
+    "name": "ahmad khan",
+    "role": "seeker",
+    "is_active": 1,
+    "created_at": "2026-05-29T17:50:51",
+    "last_login": "2026-05-29T17:51:18"
+  },
+  "seeker_profile": {
+    "seeker_id": 2,
+    "user_id": 7,
+    "first_name": "ahmad",
+    "last_name": "khan",
+    "phone": "+923253456134",
+    "city": "islamabad",
+    "skills": "SEO",
+    "experience_years": "10.0",
+    "education": "Masters is software engineering",
+    "certifications": "SEO , Devops , Web developer",
+    "resume_path": "",
+    "created_at": "2026-05-29T17:50:51",
+    "email": "ahmad@khan.com",
+    "resume_filename": null,
+    "updated_at": "2026-05-29T17:52:18",
+    "linkedin_url": "",
+    "github_url": "",
+    "portfolio_url": "",
+    "profile_picture": null,
+    "is_profile_complete": 1
+  },
+  "employer_profile": null,
+  "applications": [],
+  "jobs_posted": [],
+  "messages": [],
+  "notifications": [],
+  "ratings_given": [],
+  "ratings_received": [],
+  "interviews": []
+}
