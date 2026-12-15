@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+config.py
+db_config.py
+user_*_data.json
+jobportal_backup_*
+uploads/
+backups/
+*.pdf
