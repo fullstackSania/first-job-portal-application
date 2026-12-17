@@ -8,3 +8,4 @@ jobportal_backup_*
 uploads/
 backups/
 *.pdf
+.vscode/
