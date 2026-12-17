@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cobalt: #0b3fae;
+  --color-brand: #2f6bff;
+  --color-sky: #6ea8ff;
+  --color-violet: #7b61ff;
+  --color-lilac: #b9a8ff;
+  --color-mist: #eef3ff;
+  --color-ink: #0f1b3d;
+}
+
+body {
+  background: #ffffff;
+  color: #0f1b3d;
+}
+
+.bg-brand-gradient {
+  background: linear-gradient(135deg, #0b3fae 0%, #2f6bff 50%, #7b61ff 100%);
+}
+
+.text-gradient {
+  background: linear-gradient(90deg, #0b3fae, #2f6bff, #7b61ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
