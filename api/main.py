@@ -2,10 +2,11 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from db import get_conn
-from jobs import router as jobs_router
-from seeker import router as seeker_router
 from security import (hash_password, verify_password,
                       create_token, get_current_user)
+from jobs import router as jobs_router
+from seeker import router as seeker_router
+from employer import router as employer_router
 
 app = FastAPI(title="Job Portal API")
 
@@ -15,10 +16,12 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-
 )
+
 app.include_router(jobs_router)
 app.include_router(seeker_router)
+app.include_router(employer_router)
+
 
 class LoginIn(BaseModel):
     email: str
