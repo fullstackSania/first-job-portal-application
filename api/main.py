@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from db import get_conn
 from jobs import router as jobs_router
+from seeker import router as seeker_router
 from security import (hash_password, verify_password,
                       create_token, get_current_user)
 
@@ -17,7 +18,7 @@ app.add_middleware(
 
 )
 app.include_router(jobs_router)
-
+app.include_router(seeker_router)
 
 class LoginIn(BaseModel):
     email: str
