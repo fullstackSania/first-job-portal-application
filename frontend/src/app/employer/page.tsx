@@ -2,47 +2,51 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { API_URL } from "@/lib/api";
+import { API_URL, formatSalary } from "@/lib/api";
 import { apiPost, useAuth } from "@/lib/auth";
 
-type MyJob = {
+type Application = {
+  application_id: number;
+  app_status: string;
+  applied_date: string;
   job_id: number;
   title: string;
   location: string | null;
   job_type: string | null;
-  is_active: number;
-  views_count: number;
-  applications_count: number;
+  company_name: string;
 };
 
-type Applicant = {
-  application_id: number;
-  app_status: string;
-  applied_date: string;
-  cover_letter: string | null;
+type Saved = {
+  job_id: number;
+  title: string;
+  location: string | null;
+  job_type: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  company_name: string;
+};
+
+type Profile = {
   first_name: string;
   last_name: string;
-  email: string | null;
+  email: string;
   phone: string | null;
   city: string | null;
   skills: string | null;
   experience_years: number | null;
   education: string | null;
+  certifications: string | null;
+  linkedin_url: string | null;
+  github_url: string | null;
+  portfolio_url: string | null;
 };
 
-const STATUSES = ["Applied", "Shortlisted", "Interview", "Rejected", "Hired"];
-
-const emptyJob = {
-  title: "",
-  description: "",
-  requirements: "",
-  location: "",
-  salary_min: "",
-  salary_max: "",
-  job_type: "Full-time",
-  category: "",
-  skills_required: "",
-  experience_required: "",
+const statusColor: Record<string, string> = {
+  Applied: "bg-sky/30 text-cobalt",
+  Shortlisted: "bg-lilac/40 text-violet",
+  Interview: "bg-yellow-100 text-yellow-700",
+  Rejected: "bg-red-100 text-red-600",
+  Hired: "bg-green-100 text-green-700",
 };
 
 async function authGet<T>(path: string, token: string): Promise<T> {
@@ -54,284 +58,215 @@ async function authGet<T>(path: string, token: string): Promise<T> {
   return res.json();
 }
 
-export default function EmployerDashboard() {
+export default function SeekerDashboard() {
   const router = useRouter();
   const { user, token, loading } = useAuth();
-  const [tab, setTab] = useState<"jobs" | "post">("jobs");
-  const [jobs, setJobs] = useState<MyJob[]>([]);
-  const [openJob, setOpenJob] = useState<number | null>(null);
-  const [applicants, setApplicants] = useState<Applicant[]>([]);
-  const [form, setForm] = useState(emptyJob);
+  const [tab, setTab] = useState<"apps" | "saved" | "profile">("apps");
+  const [apps, setApps] = useState<Application[]>([]);
+  const [saved, setSaved] = useState<Saved[]>([]);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
-  const loadJobs = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!token) return;
     try {
-      const r = await authGet<{ jobs: MyJob[] }>("/api/employer/jobs", token);
-      setJobs(r.jobs);
+      const [a, s, p] = await Promise.all([
+        authGet<{ applications: Application[] }>("/api/me/applications", token),
+        authGet<{ saved_jobs: Saved[] }>("/api/me/saved-jobs", token),
+        authGet<Profile>("/api/me/profile", token),
+      ]);
+      setApps(a.applications);
+      setSaved(s.saved_jobs);
+      setProfile(p);
     } catch {
-      setError("Jobs load nahi hue.");
+      setError("Data load nahi hua. API server check karo.");
     }
   }, [token]);
 
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.replace("/login?next=/employer/dashboard");
+      router.replace("/login?next=/dashboard");
       return;
     }
-    if (user.role !== "employer") {
-      router.replace("/dashboard");
+    if (user.role === "employer") {
+      router.replace("/employer/dashboard");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadJobs();
-  }, [loading, user, router, loadJobs]);
+    load();
+  }, [loading, user, router, load]);
 
-  async function viewApplicants(jobId: number) {
+  async function unsave(jobId: number) {
     if (!token) return;
-    if (openJob === jobId) {
-      setOpenJob(null);
-      return;
-    }
-    const r = await authGet<{ applications: Applicant[] }>(
-      `/api/employer/jobs/${jobId}/applications`,
-      token
-    );
-    setApplicants(r.applications);
-    setOpenJob(jobId);
+    await apiPost(`/api/me/saved-jobs/${jobId}`, {}, token, "DELETE").catch(() => {});
+    load();
   }
 
-  async function changeStatus(appId: number, status: string) {
-    if (!token) return;
-    await apiPost(`/api/employer/applications/${appId}/status`, { status }, token, "PUT");
-    setApplicants((list) =>
-      list.map((a) => (a.application_id === appId ? { ...a, app_status: status } : a))
-    );
-  }
-
-  async function toggle(jobId: number) {
-    if (!token) return;
-    await apiPost(`/api/employer/jobs/${jobId}/toggle`, {}, token, "PUT");
-    loadJobs();
-  }
-
-  async function remove(jobId: number) {
-    if (!token) return;
-    if (!confirm("Ye job aur uski applications delete ho jayengi. Pakka?")) return;
-    await apiPost(`/api/employer/jobs/${jobId}`, {}, token, "DELETE");
-    loadJobs();
-  }
-
-  async function postJob(e: React.FormEvent) {
+  async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
-    if (!token) return;
+    if (!token || !profile) return;
     setMsg("");
     setError("");
     try {
-      await apiPost(
-        "/api/employer/jobs",
-        {
-          ...form,
-          salary_min: form.salary_min ? Number(form.salary_min) : null,
-          salary_max: form.salary_max ? Number(form.salary_max) : null,
-        },
-        token
-      );
-      setMsg("Job post ho gayi ✔");
-      setForm(emptyJob);
-      loadJobs();
-      setTab("jobs");
+      await apiPost("/api/me/profile", profile, token, "PUT");
+      setMsg("Profile save ho gaya ✔");
     } catch (err) {
       setError((err as Error).message);
     }
   }
 
-  const f = (k: keyof typeof emptyJob, v: string) =>
-    setForm((p) => ({ ...p, [k]: v }));
+  const set = (k: keyof Profile, v: string) =>
+    setProfile((p) => (p ? { ...p, [k]: v } : p));
 
   if (loading || !user) return null;
 
-  const input =
-    "mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand";
+  const tabs = [
+    { id: "apps", label: `My Applications (${apps.length})` },
+    { id: "saved", label: `Saved Jobs (${saved.length})` },
+    { id: "profile", label: "Profile" },
+  ] as const;
 
   return (
     <div>
       <section className="bg-mist py-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4">
-          <div>
-            <h1 className="text-3xl font-bold">
-              Employer <span className="text-gradient">Dashboard</span>
-            </h1>
-            <p className="mt-1 text-ink/60">{user.name}</p>
-          </div>
-          <button
-            onClick={() => setTab("post")}
-            className="bg-brand-gradient rounded-full px-6 py-3 font-semibold text-white"
-          >
-            + Post a Job
-          </button>
+        <div className="mx-auto max-w-7xl px-4">
+          <h1 className="text-3xl font-bold">
+            Welcome, <span className="text-gradient">{user.name.split(" ")[0]}</span>
+          </h1>
+          <p className="mt-1 text-ink/60">Apni applications aur profile yahan manage karo</p>
         </div>
       </section>
 
       <div className="mx-auto max-w-7xl px-4 py-8">
-        <div className="flex gap-2 border-b border-ink/10">
-          {(
-            [
-              ["jobs", `My Jobs (${jobs.length})`],
-              ["post", "Post a Job"],
-            ] as const
-          ).map(([id, label]) => (
+        <div className="flex flex-wrap gap-2 border-b border-ink/10">
+          {tabs.map((t) => (
             <button
-              key={id}
-              onClick={() => setTab(id)}
+              key={t.id}
+              onClick={() => setTab(t.id)}
               className={`-mb-px border-b-2 px-5 py-3 font-medium ${
-                tab === id ? "border-brand text-brand" : "border-transparent text-ink/60"
+                tab === t.id
+                  ? "border-brand text-brand"
+                  : "border-transparent text-ink/60"
               }`}
             >
-              {label}
+              {t.label}
             </button>
           ))}
         </div>
 
-        {msg && <p className="mt-4 text-green-600">{msg}</p>}
         {error && <p className="mt-4 text-red-600">{error}</p>}
 
-        {tab === "jobs" && (
+        {tab === "apps" && (
           <div className="mt-6 space-y-4">
-            {jobs.length === 0 && <p className="text-ink/60">Abhi koi job post nahi ki.</p>}
-            {jobs.map((j) => (
-              <div key={j.job_id} className="rounded-2xl border border-ink/10 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <Link href={`/jobs/${j.job_id}`} className="text-lg font-semibold hover:text-brand">
-                      {j.title}
-                    </Link>
-                    <p className="text-sm text-ink/60">
-                      {j.location} • {j.job_type} • 👁 {j.views_count} • 📩{" "}
-                      {j.applications_count} •{" "}
-                      <span className={j.is_active ? "text-green-600" : "text-red-500"}>
-                        {j.is_active ? "Open" : "Closed"}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex gap-2 text-sm">
-                    <button
-                      onClick={() => viewApplicants(j.job_id)}
-                      className="bg-brand-gradient rounded-full px-4 py-1.5 font-medium text-white"
-                    >
-                      {openJob === j.job_id ? "Hide" : "Applicants"}
-                    </button>
-                    <button
-                      onClick={() => toggle(j.job_id)}
-                      className="rounded-full border border-ink/15 px-4 py-1.5"
-                    >
-                      {j.is_active ? "Close" : "Reopen"}
-                    </button>
-                    <button
-                      onClick={() => remove(j.job_id)}
-                      className="rounded-full border border-red-300 px-4 py-1.5 text-red-500"
-                    >
-                      Delete
-                    </button>
-                  </div>
+            {apps.length === 0 && (
+              <p className="text-ink/60">
+                Abhi koi application nahi.{" "}
+                <Link href="/jobs" className="text-brand">Jobs dekho</Link>
+              </p>
+            )}
+            {apps.map((a) => (
+              <div
+                key={a.application_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 p-5"
+              >
+                <div>
+                  <Link href={`/jobs/${a.job_id}`} className="text-lg font-semibold hover:text-brand">
+                    {a.title}
+                  </Link>
+                  <p className="text-sm text-ink/60">
+                    {a.company_name} • {a.location} • Applied{" "}
+                    {new Date(a.applied_date).toLocaleDateString()}
+                  </p>
                 </div>
-
-                {openJob === j.job_id && (
-                  <div className="mt-5 space-y-3 border-t border-ink/10 pt-5">
-                    {applicants.length === 0 && (
-                      <p className="text-sm text-ink/60">Abhi koi applicant nahi.</p>
-                    )}
-                    {applicants.map((a) => (
-                      <div key={a.application_id} className="rounded-xl bg-mist p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <div className="font-semibold">
-                              {a.first_name} {a.last_name}
-                            </div>
-                            <div className="text-sm text-ink/60">
-                              {a.email} • {a.phone || "no phone"} • {a.city || ""}
-                            </div>
-                            <div className="mt-1 text-sm">
-                              <b>Skills:</b> {a.skills || "-"} • <b>Exp:</b>{" "}
-                              {a.experience_years ?? 0} yrs
-                            </div>
-                            {a.cover_letter && (
-                              <p className="mt-2 text-sm italic text-ink/70">
-                                “{a.cover_letter}”
-                              </p>
-                            )}
-                          </div>
-                          <select
-                            value={a.app_status}
-                            onChange={(e) => changeStatus(a.application_id, e.target.value)}
-                            className="rounded-lg border border-ink/15 bg-white px-3 py-2"
-                          >
-                            {STATUSES.map((s) => (
-                              <option key={s}>{s}</option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <span
+                  className={`rounded-full px-4 py-1 text-sm font-semibold ${
+                    statusColor[a.app_status] || "bg-mist"
+                  }`}
+                >
+                  {a.app_status}
+                </span>
               </div>
             ))}
           </div>
         )}
 
-        {tab === "post" && (
-          <form onSubmit={postJob} className="mt-6 grid max-w-3xl gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium md:col-span-2">
-              Job title
-              <input required value={form.title} onChange={(e) => f("title", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium md:col-span-2">
-              Description
-              <textarea required rows={4} value={form.description} onChange={(e) => f("description", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium md:col-span-2">
-              Requirements
-              <textarea required rows={3} value={form.requirements} onChange={(e) => f("requirements", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium">
-              Location
-              <input value={form.location} onChange={(e) => f("location", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium">
-              Category
-              <input value={form.category} onChange={(e) => f("category", e.target.value)} placeholder="IT & Software" className={input} />
-            </label>
-            <label className="text-sm font-medium">
-              Min salary
-              <input type="number" value={form.salary_min} onChange={(e) => f("salary_min", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium">
-              Max salary
-              <input type="number" value={form.salary_max} onChange={(e) => f("salary_max", e.target.value)} className={input} />
-            </label>
-            <label className="text-sm font-medium">
-              Job type
-              <select value={form.job_type} onChange={(e) => f("job_type", e.target.value)} className={input}>
-                {["Full-time", "Part-time", "Remote", "Contract", "Internship"].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-medium">
-              Experience required
-              <input value={form.experience_required} onChange={(e) => f("experience_required", e.target.value)} placeholder="2 years" className={input} />
-            </label>
-            <label className="text-sm font-medium md:col-span-2">
+        {tab === "saved" && (
+          <div className="mt-6 space-y-4">
+            {saved.length === 0 && <p className="text-ink/60">Koi saved job nahi.</p>}
+            {saved.map((s) => (
+              <div
+                key={s.job_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 p-5"
+              >
+                <div>
+                  <Link href={`/jobs/${s.job_id}`} className="text-lg font-semibold hover:text-brand">
+                    {s.title}
+                  </Link>
+                  <p className="text-sm text-ink/60">
+                    {s.company_name} • {s.location} •{" "}
+                    {formatSalary(s.salary_min, s.salary_max)}
+                  </p>
+                </div>
+                <button
+                  onClick={() => unsave(s.job_id)}
+                  className="rounded-full border border-ink/15 px-4 py-1.5 text-sm hover:border-red-400 hover:text-red-500"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "profile" && profile && (
+          <form onSubmit={saveProfile} className="mt-6 grid max-w-3xl gap-4 md:grid-cols-2">
+            {(
+              [
+                ["first_name", "First name"],
+                ["last_name", "Last name"],
+                ["phone", "Phone"],
+                ["city", "City"],
+                ["education", "Education"],
+                ["experience_years", "Experience (years)"],
+                ["linkedin_url", "LinkedIn URL"],
+                ["github_url", "GitHub URL"],
+                ["portfolio_url", "Portfolio URL"],
+              ] as [keyof Profile, string][]
+            ).map(([k, label]) => (
+              <label key={k} className="block text-sm font-medium">
+                {label}
+                <input
+                  value={(profile[k] as string | number | null) ?? ""}
+                  onChange={(e) => set(k, e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand"
+                />
+              </label>
+            ))}
+            <label className="block text-sm font-medium md:col-span-2">
               Skills (comma separated)
-              <input value={form.skills_required} onChange={(e) => f("skills_required", e.target.value)} className={input} />
+              <textarea
+                rows={2}
+                value={profile.skills ?? ""}
+                onChange={(e) => set("skills", e.target.value)}
+                className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand"
+              />
+            </label>
+            <label className="block text-sm font-medium md:col-span-2">
+              Certifications
+              <textarea
+                rows={2}
+                value={profile.certifications ?? ""}
+                onChange={(e) => set("certifications", e.target.value)}
+                className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand"
+              />
             </label>
             <div className="md:col-span-2">
               <button className="bg-brand-gradient rounded-xl px-8 py-3 font-semibold text-white">
-                Post job
+                Save profile
               </button>
+              {msg && <span className="ml-4 text-green-600">{msg}</span>}
             </div>
           </form>
         )}
