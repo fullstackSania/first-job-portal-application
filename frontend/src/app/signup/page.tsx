@@ -19,7 +19,7 @@ export default function SignupPage() {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("Password kam az kam 6 characters ka ho");
+      setError("Password must be at least 6 characters");
       return;
     }
     setBusy(true);

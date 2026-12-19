@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from db import get_conn
+from resumes import router as resumes_router
 from security import (hash_password, verify_password,
                       create_token, get_current_user)
 from jobs import router as jobs_router
@@ -21,6 +22,7 @@ app.add_middleware(
 app.include_router(jobs_router)
 app.include_router(seeker_router)
 app.include_router(employer_router)
+app.include_router(resumes_router)
 
 
 class LoginIn(BaseModel):

@@ -22,7 +22,7 @@ export default function ApplyPanel({ jobId }: { jobId: number }) {
           Login to apply
         </Link>
         <Link href="/signup" className="block text-center text-sm text-brand">
-          Naya account banao
+          Create New Account
         </Link>
       </div>
     );
@@ -31,8 +31,8 @@ export default function ApplyPanel({ jobId }: { jobId: number }) {
   if (user.role !== "seeker") {
     return (
       <p className="mt-5 text-sm text-ink/60">
-        Sirf job seekers apply kar sakte hain.
-      </p>
+        Only Job Seekers can apply
+        </p>
     );
   }
 

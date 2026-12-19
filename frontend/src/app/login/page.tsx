@@ -78,7 +78,7 @@ function LoginForm() {
         </form>
 
         <p className="mt-6 text-center text-sm text-ink/60">
-          Account nahi hai?{" "}
+          Dont have an Account?{" "}
           <Link href="/signup" className="font-semibold text-brand">
             Sign up
           </Link>
