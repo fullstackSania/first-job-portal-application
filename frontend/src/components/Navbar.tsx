@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth";
 const links = [
   { href: "/", label: "Home" },
   { href: "/jobs", label: "Find Jobs" },
+  { href: "/companies", label: "Companies" },
+  { href: "/about", label: "About" },
 ];
 
 export default function Navbar() {

@@ -159,10 +159,9 @@ export default function EmployerDashboard() {
         },
         token
       );
-      setMsg("Job posted✔");
+      setMsg("Job posted ✔");
       setForm(emptyJob);
       loadJobs();
-      setTab("jobs");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -187,7 +186,11 @@ export default function EmployerDashboard() {
             <p className="mt-1 text-ink/60">{user.name}</p>
           </div>
           <button
-            onClick={() => setTab("post")}
+            onClick={() => {
+              setTab("post");
+              setMsg("");
+              setError("");
+            }}
             className="bg-brand-gradient rounded-full px-6 py-3 font-semibold text-white"
           >
             + Post a Job
@@ -205,7 +208,11 @@ export default function EmployerDashboard() {
           ).map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                setMsg("");
+                setError("");
+              }}
               className={`-mb-px border-b-2 px-5 py-3 font-medium ${
                 tab === id ? "border-brand text-brand" : "border-transparent text-ink/60"
               }`}
@@ -215,12 +222,13 @@ export default function EmployerDashboard() {
           ))}
         </div>
 
-        {msg && <p className="mt-4 text-green-600">{msg}</p>}
         {error && <p className="mt-4 text-red-600">{error}</p>}
 
         {tab === "jobs" && (
           <div className="mt-6 space-y-4">
-            {jobs.length === 0 && <p className="text-ink/60">You have not posted any jobs yet.</p>}
+            {jobs.length === 0 && (
+              <p className="text-ink/60">You have not posted any jobs yet.</p>
+            )}
             {jobs.map((j) => (
               <div key={j.job_id} className="rounded-2xl border border-ink/10 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -356,10 +364,11 @@ export default function EmployerDashboard() {
               Skills (comma separated)
               <input value={form.skills_required} onChange={(e) => f("skills_required", e.target.value)} className={input} />
             </label>
-            <div className="md:col-span-2">
+            <div className="flex items-center gap-4 md:col-span-2">
               <button className="bg-brand-gradient rounded-xl px-8 py-3 font-semibold text-white">
                 Post job
               </button>
+              {msg && <span className="font-medium text-green-600">{msg}</span>}
             </div>
           </form>
         )}

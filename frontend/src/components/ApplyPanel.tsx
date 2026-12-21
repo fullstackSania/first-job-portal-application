@@ -22,7 +22,7 @@ export default function ApplyPanel({ jobId }: { jobId: number }) {
           Login to apply
         </Link>
         <Link href="/signup" className="block text-center text-sm text-brand">
-          Create New Account
+          Create a new account
         </Link>
       </div>
     );
@@ -31,8 +31,8 @@ export default function ApplyPanel({ jobId }: { jobId: number }) {
   if (user.role !== "seeker") {
     return (
       <p className="mt-5 text-sm text-ink/60">
-        Only Job Seekers can apply
-        </p>
+        Only job seekers can apply.
+      </p>
     );
   }
 
@@ -42,7 +42,7 @@ export default function ApplyPanel({ jobId }: { jobId: number }) {
     setBusy(true);
     try {
       await apiPost(`/api/me/jobs/${jobId}/apply`, { cover_letter: cover }, token);
-      setMsg("Application submit ho gayi! 🎉");
+      setMsg("Application submitted! 🎉");
     } catch (e) {
       setError((e as Error).message);
     } finally {

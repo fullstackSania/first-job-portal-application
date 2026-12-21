@@ -8,6 +8,8 @@ from security import (hash_password, verify_password,
 from jobs import router as jobs_router
 from seeker import router as seeker_router
 from employer import router as employer_router
+from companies import router as companies_router
+
 
 app = FastAPI(title="Job Portal API")
 
@@ -23,7 +25,7 @@ app.include_router(jobs_router)
 app.include_router(seeker_router)
 app.include_router(employer_router)
 app.include_router(resumes_router)
-
+app.include_router(companies_router)
 
 class LoginIn(BaseModel):
     email: str
