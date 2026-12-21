@@ -17,6 +17,8 @@ type MyJob = {
 
 type Applicant = {
   application_id: number;
+  seeker_id: number;
+  resume_filename: string | null;
   app_status: string;
   applied_date: string;
   cover_letter: string | null;
@@ -71,7 +73,7 @@ export default function EmployerDashboard() {
       const r = await authGet<{ jobs: MyJob[] }>("/api/employer/jobs", token);
       setJobs(r.jobs);
     } catch {
-      setError("Jobs load nahi hue.");
+      setError("Could not load jobs.");
     }
   }, [token]);
 
@@ -103,6 +105,24 @@ export default function EmployerDashboard() {
     setOpenJob(jobId);
   }
 
+  async function downloadResume(seekerId: number, name: string | null) {
+    if (!token) return;
+    const res = await fetch(`${API_URL}/api/employer/resume/${seekerId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      alert("This applicant has not uploaded a resume.");
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name || "resume";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function changeStatus(appId: number, status: string) {
     if (!token) return;
     await apiPost(`/api/employer/applications/${appId}/status`, { status }, token, "PUT");
@@ -119,7 +139,7 @@ export default function EmployerDashboard() {
 
   async function remove(jobId: number) {
     if (!token) return;
-    if (!confirm("Ye job aur uski applications delete ho jayengi. Pakka?")) return;
+    if (!confirm("This job and its applications will be deleted. Are you sure?")) return;
     await apiPost(`/api/employer/jobs/${jobId}`, {}, token, "DELETE");
     loadJobs();
   }
@@ -139,10 +159,9 @@ export default function EmployerDashboard() {
         },
         token
       );
-      setMsg("Job post ho gayi ✔");
+      setMsg("Job posted ✔");
       setForm(emptyJob);
       loadJobs();
-      setTab("jobs");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -167,7 +186,11 @@ export default function EmployerDashboard() {
             <p className="mt-1 text-ink/60">{user.name}</p>
           </div>
           <button
-            onClick={() => setTab("post")}
+            onClick={() => {
+              setTab("post");
+              setMsg("");
+              setError("");
+            }}
             className="bg-brand-gradient rounded-full px-6 py-3 font-semibold text-white"
           >
             + Post a Job
@@ -185,7 +208,11 @@ export default function EmployerDashboard() {
           ).map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setTab(id);
+                setMsg("");
+                setError("");
+              }}
               className={`-mb-px border-b-2 px-5 py-3 font-medium ${
                 tab === id ? "border-brand text-brand" : "border-transparent text-ink/60"
               }`}
@@ -195,12 +222,13 @@ export default function EmployerDashboard() {
           ))}
         </div>
 
-        {msg && <p className="mt-4 text-green-600">{msg}</p>}
         {error && <p className="mt-4 text-red-600">{error}</p>}
 
         {tab === "jobs" && (
           <div className="mt-6 space-y-4">
-            {jobs.length === 0 && <p className="text-ink/60">Abhi koi job post nahi ki.</p>}
+            {jobs.length === 0 && (
+              <p className="text-ink/60">You have not posted any jobs yet.</p>
+            )}
             {jobs.map((j) => (
               <div key={j.job_id} className="rounded-2xl border border-ink/10 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -241,7 +269,7 @@ export default function EmployerDashboard() {
                 {openJob === j.job_id && (
                   <div className="mt-5 space-y-3 border-t border-ink/10 pt-5">
                     {applicants.length === 0 && (
-                      <p className="text-sm text-ink/60">Abhi koi applicant nahi.</p>
+                      <p className="text-sm text-ink/60">No applicants yet.</p>
                     )}
                     {applicants.map((a) => (
                       <div key={a.application_id} className="rounded-xl bg-mist p-4">
@@ -261,6 +289,14 @@ export default function EmployerDashboard() {
                               <p className="mt-2 text-sm italic text-ink/70">
                                 “{a.cover_letter}”
                               </p>
+                            )}
+                            {a.resume_filename && (
+                              <button
+                                onClick={() => downloadResume(a.seeker_id, a.resume_filename)}
+                                className="mt-2 rounded-full border border-brand px-4 py-1 text-sm font-medium text-brand hover:bg-brand hover:text-white"
+                              >
+                                ⬇ Download resume
+                              </button>
                             )}
                           </div>
                           <select
@@ -328,10 +364,11 @@ export default function EmployerDashboard() {
               Skills (comma separated)
               <input value={form.skills_required} onChange={(e) => f("skills_required", e.target.value)} className={input} />
             </label>
-            <div className="md:col-span-2">
+            <div className="flex items-center gap-4 md:col-span-2">
               <button className="bg-brand-gradient rounded-xl px-8 py-3 font-semibold text-white">
                 Post job
               </button>
+              {msg && <span className="font-medium text-green-600">{msg}</span>}
             </div>
           </form>
         )}

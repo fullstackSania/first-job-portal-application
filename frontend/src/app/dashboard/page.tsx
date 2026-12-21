@@ -39,6 +39,7 @@ type Profile = {
   linkedin_url: string | null;
   github_url: string | null;
   portfolio_url: string | null;
+  resume_filename: string | null;
 };
 
 const statusColor: Record<string, string> = {
@@ -80,7 +81,7 @@ export default function SeekerDashboard() {
       setSaved(s.saved_jobs);
       setProfile(p);
     } catch {
-      setError("Data load nahi hua. API server check karo.");
+      setError("Could not load data. Please try again.");
     }
   }, [token]);
 
@@ -111,9 +112,34 @@ export default function SeekerDashboard() {
     setError("");
     try {
       await apiPost("/api/me/profile", profile, token, "PUT");
-      setMsg("Profile save ho gaya ✔");
+      setMsg("Profile saved ✔");
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  async function uploadResume(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !token) return;
+    setMsg("");
+    setError("");
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await fetch(`${API_URL}/api/me/resume`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMsg("Resume uploaded ✔");
+        load();
+      } else {
+        setError(typeof data.detail === "string" ? data.detail : "Upload failed");
+      }
+    } catch {
+      setError("Upload failed. Please try again.");
     }
   }
 
@@ -135,7 +161,7 @@ export default function SeekerDashboard() {
           <h1 className="text-3xl font-bold">
             Welcome, <span className="text-gradient">{user.name.split(" ")[0]}</span>
           </h1>
-          <p className="mt-1 text-ink/60">Apni applications aur profile yahan manage karo</p>
+          <p className="mt-1 text-ink/60">Manage your applications and profile here</p>
         </div>
       </section>
 
@@ -144,11 +170,13 @@ export default function SeekerDashboard() {
           {tabs.map((t) => (
             <button
               key={t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => {
+                setTab(t.id);
+                setMsg("");
+                setError("");
+              }}
               className={`-mb-px border-b-2 px-5 py-3 font-medium ${
-                tab === t.id
-                  ? "border-brand text-brand"
-                  : "border-transparent text-ink/60"
+                tab === t.id ? "border-brand text-brand" : "border-transparent text-ink/60"
               }`}
             >
               {t.label}
@@ -162,8 +190,8 @@ export default function SeekerDashboard() {
           <div className="mt-6 space-y-4">
             {apps.length === 0 && (
               <p className="text-ink/60">
-                Abhi koi application nahi.{" "}
-                <Link href="/jobs" className="text-brand">Jobs dekho</Link>
+                You have not applied to any jobs yet.{" "}
+                <Link href="/jobs" className="text-brand">Browse jobs</Link>
               </p>
             )}
             {apps.map((a) => (
@@ -194,7 +222,7 @@ export default function SeekerDashboard() {
 
         {tab === "saved" && (
           <div className="mt-6 space-y-4">
-            {saved.length === 0 && <p className="text-ink/60">Koi saved job nahi.</p>}
+            {saved.length === 0 && <p className="text-ink/60">No saved jobs.</p>}
             {saved.map((s) => (
               <div
                 key={s.job_id}
@@ -205,8 +233,7 @@ export default function SeekerDashboard() {
                     {s.title}
                   </Link>
                   <p className="text-sm text-ink/60">
-                    {s.company_name} • {s.location} •{" "}
-                    {formatSalary(s.salary_min, s.salary_max)}
+                    {s.company_name} • {s.location} • {formatSalary(s.salary_min, s.salary_max)}
                   </p>
                 </div>
                 <button
@@ -262,11 +289,27 @@ export default function SeekerDashboard() {
                 className="mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand"
               />
             </label>
-            <div className="md:col-span-2">
+
+            <div className="rounded-xl border border-dashed border-ink/20 p-5 md:col-span-2">
+              <div className="text-sm font-medium">Resume (PDF or DOCX, max 5 MB)</div>
+              <p className="mt-1 text-sm text-ink/60">
+                {profile.resume_filename
+                  ? `Current: ${profile.resume_filename}`
+                  : "No resume uploaded yet."}
+              </p>
+              <input
+                type="file"
+                accept=".pdf,.docx"
+                onChange={uploadResume}
+                className="mt-3 text-sm"
+              />
+            </div>
+
+            <div className="flex items-center gap-4 md:col-span-2">
               <button className="bg-brand-gradient rounded-xl px-8 py-3 font-semibold text-white">
                 Save profile
               </button>
-              {msg && <span className="ml-4 text-green-600">{msg}</span>}
+              {msg && <span className="font-medium text-green-600">{msg}</span>}
             </div>
           </form>
         )}

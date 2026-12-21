@@ -19,7 +19,7 @@ export default function SignupPage() {
     e.preventDefault();
     setError("");
     if (password.length < 6) {
-      setError("Password kam az kam 6 characters ka ho");
+      setError("Password must be at least 6 characters");
       return;
     }
     setBusy(true);
@@ -31,7 +31,12 @@ export default function SignupPage() {
       login(data.token, data.user);
       router.push(role === "employer" ? "/employer/dashboard" : "/dashboard");
     } catch (err) {
-      setError((err as Error).message);
+      const m = (err as Error).message;
+      setError(
+        m === "Failed to fetch"
+          ? "Could not connect to the server. Please try again."
+          : m
+      );
     } finally {
       setBusy(false);
     }
@@ -101,7 +106,7 @@ export default function SignupPage() {
         </form>
 
         <p className="mt-6 text-center text-sm text-ink/60">
-          Already have an Account?{" "}
+          Already have an account?{" "}
           <Link href="/login" className="font-semibold text-brand">
             Login
           </Link>

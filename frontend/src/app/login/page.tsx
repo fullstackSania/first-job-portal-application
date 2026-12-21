@@ -29,7 +29,8 @@ function LoginForm() {
         next || (data.user.role === "employer" ? "/employer/dashboard" : "/dashboard")
       );
     } catch (err) {
-      setError((err as Error).message);
+      const m = (err as Error).message;
+      setError(m === "Failed to fetch" ? "Could not connect to the server. Please try again." : m);
     } finally {
       setBusy(false);
     }
@@ -78,7 +79,7 @@ function LoginForm() {
         </form>
 
         <p className="mt-6 text-center text-sm text-ink/60">
-          Account nahi hai?{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/signup" className="font-semibold text-brand">
             Sign up
           </Link>
