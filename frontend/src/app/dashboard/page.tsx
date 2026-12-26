@@ -95,6 +95,10 @@ export default function SeekerDashboard() {
       router.replace("/employer/dashboard");
       return;
     }
+        if (user.role === "admin") {
+      router.replace("/admin");
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [loading, user, router, load]);
