@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import JobCard from "@/components/JobCard";
 import ApplyPanel from "@/components/ApplyPanel";
+import Logo from "@/components/Logo";
 import { API_URL, Job, formatSalary } from "@/lib/api";
 
 export default async function JobDetail({
@@ -32,9 +33,12 @@ export default async function JobDetail({
             ← Back to jobs
           </Link>
           <div className="mt-4 flex items-center gap-5">
-            <div className="bg-brand-gradient flex h-16 w-16 items-center justify-center rounded-2xl text-2xl font-bold text-white">
-              {job.company_name.charAt(0).toUpperCase()}
-            </div>
+            <Logo
+              name={job.company_name}
+              path={job.logo_path}
+              size="h-16 w-16"
+              text="text-2xl"
+            />
             <div>
               <h1 className="text-3xl font-bold">{job.title}</h1>
               <p className="text-ink/60">

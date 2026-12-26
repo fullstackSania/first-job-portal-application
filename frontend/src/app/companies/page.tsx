@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { apiGet } from "@/lib/api";
 
 type Company = {
@@ -7,6 +8,7 @@ type Company = {
   industry: string | null;
   location: string | null;
   company_description: string | null;
+  logo_path: string | null;
   is_verified: number;
   open_jobs: number;
 };
@@ -50,9 +52,7 @@ export default async function CompaniesPage() {
               className="block rounded-2xl border border-ink/10 bg-white p-6 transition hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/10"
             >
               <div className="flex items-center gap-4">
-                <div className="bg-brand-gradient flex h-14 w-14 items-center justify-center rounded-xl text-xl font-bold text-white">
-                  {c.company_name.charAt(0).toUpperCase()}
-                </div>
+                <Logo name={c.company_name} path={c.logo_path} />
                 <div>
                   <h3 className="text-lg font-semibold">
                     {c.company_name}

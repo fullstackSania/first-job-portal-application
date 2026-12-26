@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "@/components/Logo";
 import { Job, formatSalary } from "@/lib/api";
 
 export default function JobCard({ job }: { job: Job }) {
@@ -9,9 +10,12 @@ export default function JobCard({ job }: { job: Job }) {
     >
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="bg-brand-gradient flex h-12 w-12 items-center justify-center rounded-xl text-lg font-bold text-white">
-            {job.company_name.charAt(0).toUpperCase()}
-          </div>
+          <Logo
+            name={job.company_name}
+            path={job.logo_path}
+            size="h-12 w-12"
+            text="text-lg"
+          />
           <div>
             <h3 className="text-lg font-semibold">{job.title}</h3>
             <p className="text-sm text-ink/60">{job.company_name}</p>

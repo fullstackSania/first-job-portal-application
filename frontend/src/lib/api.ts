@@ -16,6 +16,7 @@ export type Job = {
   category: string | null;
   skills_required: string | null;
   company_name: string;
+  logo_path: string | null;
   industry: string | null;
   is_verified: number;
 };
@@ -44,4 +45,10 @@ export function formatSalary(min: number | null, max: number | null) {
   const f = (n: number) => `Rs ${n.toLocaleString()}`;
   if (min && max) return `${f(min)} - ${f(max)}`;
   return f((min || max) as number);
+}
+
+export function logoUrl(path: string | null | undefined) {
+  if (!path) return null;
+  if (path.startsWith("http")) return null; // ignore old external links
+  return `${API_URL}/api/logos/${path}`;
 }

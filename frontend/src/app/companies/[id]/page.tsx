@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { API_URL, formatSalary } from "@/lib/api";
+import Logo from "@/components/Logo";
+import { apiGet } from "@/lib/api";
 
 type Company = {
   employer_id: number;
@@ -8,124 +8,73 @@ type Company = {
   industry: string | null;
   location: string | null;
   company_description: string | null;
-  website_url: string | null;
-  company_size: string | null;
-  founded_year: number | null;
-  linkedin_url: string | null;
+  logo_path: string | null;
   is_verified: number;
+  open_jobs: number;
 };
 
-type CompanyJob = {
-  job_id: number;
-  title: string;
-  location: string | null;
-  job_type: string | null;
-  category: string | null;
-  salary_min: number | null;
-  salary_max: number | null;
-};
-
-export default async function CompanyDetail({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  const res = await fetch(`${API_URL}/api/companies/${id}`, { cache: "no-store" });
-  if (res.status === 404) notFound();
-  if (!res.ok) throw new Error("Failed to load company");
-  const { company, jobs } = (await res.json()) as {
-    company: Company;
-    jobs: CompanyJob[];
-  };
-
-  const facts = [
-    ["Industry", company.industry],
-    ["Location", company.location],
-    ["Company size", company.company_size],
-    ["Founded", company.founded_year],
-  ].filter(([, v]) => v);
+export default async function CompaniesPage() {
+  let companies: Company[] = [];
+  let error = false;
+  try {
+    const r = await apiGet<{ companies: Company[] }>("/api/companies");
+    companies = r.companies;
+  } catch {
+    error = true;
+  }
 
   return (
     <div>
-      <section className="bg-mist py-10">
+      <section className="bg-mist py-12">
         <div className="mx-auto max-w-7xl px-4">
-          <Link href="/companies" className="text-sm text-brand">
-            ← Back to companies
-          </Link>
-          <div className="mt-4 flex items-center gap-5">
-            <div className="bg-brand-gradient flex h-16 w-16 items-center justify-center rounded-2xl text-2xl font-bold text-white">
-              {company.company_name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">
-                {company.company_name}
-                {company.is_verified ? <span className="ml-2 text-brand">✔</span> : null}
-              </h1>
-              <p className="text-ink/60">{company.industry || "Company"}</p>
-            </div>
-          </div>
+          <h1 className="text-3xl font-bold md:text-4xl">
+            Top <span className="text-gradient">companies</span> hiring
+          </h1>
+          <p className="mt-2 text-ink/60">Explore employers and their open positions</p>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 lg:grid-cols-3">
-        <div className="space-y-8 lg:col-span-2">
-          <section>
-            <h2 className="mb-3 text-xl font-bold">About the company</h2>
-            <p className="whitespace-pre-line leading-relaxed text-ink/80">
-              {company.company_description || "No description provided yet."}
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-4 text-xl font-bold">Open positions ({jobs.length})</h2>
-            {jobs.length === 0 && <p className="text-ink/60">No open positions right now.</p>}
-            <div className="space-y-4">
-              {jobs.map((j) => (
-                <Link
-                  key={j.job_id}
-                  href={`/jobs/${j.job_id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 p-5 transition hover:border-brand/40 hover:shadow-lg"
-                >
-                  <div>
-                    <div className="text-lg font-semibold">{j.title}</div>
-                    <div className="text-sm text-ink/60">
-                      {j.location} • {j.job_type}
-                      {j.category ? ` • ${j.category}` : ""}
-                    </div>
-                  </div>
-                  <div className="text-sm font-semibold text-brand">
-                    {formatSalary(j.salary_min, j.salary_max)}
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <aside className="h-fit rounded-2xl border border-ink/10 p-6">
-          <h3 className="mb-4 font-bold">Company info</h3>
-          <dl className="space-y-3 text-sm">
-            {facts.map(([k, v]) => (
-              <div key={k as string} className="flex justify-between gap-4">
-                <dt className="text-ink/60">{k}</dt>
-                <dd className="font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mt-5 space-y-2 text-sm">
-            {company.website_url && (
-              <a href={company.website_url} target="_blank" rel="noreferrer" className="block text-brand">
-                🌐 Website
-              </a>
-            )}
-            {company.linkedin_url && (
-              <a href={company.linkedin_url} target="_blank" rel="noreferrer" className="block text-brand">
-                in LinkedIn
-              </a>
-            )}
+      <div className="mx-auto max-w-7xl px-4 py-10">
+        {error && (
+          <div className="rounded-xl bg-red-50 p-4 text-red-700">
+            Could not load companies. Please try again later.
           </div>
-        </aside>
+        )}
+        {!error && companies.length === 0 && (
+          <p className="text-ink/60">No companies yet.</p>
+        )}
+
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {companies.map((c) => (
+            <Link
+              key={c.employer_id}
+              href={`/companies/${c.employer_id}`}
+              className="block rounded-2xl border border-ink/10 bg-white p-6 transition hover:-translate-y-1 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/10"
+            >
+              <div className="flex items-center gap-4">
+                <Logo name={c.company_name} path={c.logo_path} />
+                <div>
+                  <h3 className="text-lg font-semibold">
+                    {c.company_name}
+                    {c.is_verified ? <span className="ml-1 text-brand">✔</span> : null}
+                  </h3>
+                  <p className="text-sm text-ink/60">{c.industry || "Company"}</p>
+                </div>
+              </div>
+              {c.company_description && (
+                <p className="mt-4 line-clamp-2 text-sm text-ink/70">
+                  {c.company_description}
+                </p>
+              )}
+              <div className="mt-4 flex items-center justify-between text-sm">
+                <span className="text-ink/60">📍 {c.location || "N/A"}</span>
+                <span className="rounded-full bg-mist px-3 py-1 font-medium text-brand">
+                  {c.open_jobs} open job{c.open_jobs === 1 ? "" : "s"}
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );
