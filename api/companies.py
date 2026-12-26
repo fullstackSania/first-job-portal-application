@@ -11,7 +11,7 @@ def list_companies():
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT e.employer_id, e.company_name, e.industry, e.location,
-                       e.company_description, e.is_verified,
+                       e.company_description, e.logo_path, e.is_verified,
                        COUNT(j.job_id) AS open_jobs
                 FROM employers e
                 LEFT JOIN jobs j
@@ -31,8 +31,8 @@ def company_detail(employer_id: int):
         with conn.cursor() as cur:
             cur.execute("""
                 SELECT employer_id, company_name, industry, location,
-                       company_description, website_url, company_size,
-                       founded_year, linkedin_url, is_verified
+                       company_description, logo_path, website_url,
+                       company_size, founded_year, linkedin_url, is_verified
                 FROM employers WHERE employer_id=%s
             """, (employer_id,))
             company = cur.fetchone()

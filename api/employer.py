@@ -133,6 +133,26 @@ def my_jobs(user=Depends(get_current_user)):
     finally:
         conn.close()
 
+@router.get("/jobs/{job_id}")
+def get_my_job(job_id: int, user=Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            eid = get_employer_id(cur, user)
+            check_job_owner(cur, job_id, eid)
+            cur.execute("""
+                SELECT job_id, title, description, requirements, location,
+                       salary_min, salary_max, job_type, category,
+                       skills_required, experience_required,
+                       education_required, closing_date
+                FROM jobs WHERE job_id=%s
+            """, (job_id,))
+            job = cur.fetchone()
+            if job and job["closing_date"]:
+                job["closing_date"] = str(job["closing_date"])
+            return job
+    finally:
+        conn.close()
 
 @router.put("/jobs/{job_id}")
 def update_job(job_id: int, data: JobIn, user=Depends(get_current_user)):

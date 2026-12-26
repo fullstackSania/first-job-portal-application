@@ -11,6 +11,7 @@ from employer import router as employer_router
 from companies import router as companies_router
 from admin import router as admin_router
 from google_auth import router as google_router
+from logos import router as logos_router
 
 
 app = FastAPI(title="Job Portal API")
@@ -30,7 +31,7 @@ app.include_router(resumes_router)
 app.include_router(companies_router)
 app.include_router(admin_router)
 app.include_router(google_router)
-
+app.include_router(logos_router)
 
 class LoginIn(BaseModel):
     email: str
