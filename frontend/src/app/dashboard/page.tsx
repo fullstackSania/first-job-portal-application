@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import RateBox from "@/components/RateBox";
+import Stars from "@/components/Stars";
 import { API_URL, formatSalary } from "@/lib/api";
 import { apiPost, useAuth } from "@/lib/auth";
 
@@ -26,6 +28,28 @@ type Saved = {
   company_name: string;
 };
 
+type Interview = {
+  interview_id: number;
+  scheduled_date: string;
+  scheduled_time: string;
+  duration_minutes: number;
+  interview_type: string;
+  meeting_link: string | null;
+  interview_location: string | null;
+  interview_status: string;
+  interviewer_name: string | null;
+  notes: string | null;
+  title: string;
+  company_name: string;
+};
+
+type Rateable = {
+  application_id: number;
+  title: string;
+  company_name: string;
+  my_rating: number | null;
+};
+
 type Profile = {
   first_name: string;
   last_name: string;
@@ -42,12 +66,20 @@ type Profile = {
   resume_filename: string | null;
 };
 
+type Tab = "apps" | "interviews" | "reviews" | "saved" | "profile";
+
 const statusColor: Record<string, string> = {
   Applied: "bg-sky/30 text-cobalt",
   Shortlisted: "bg-lilac/40 text-violet",
   Interview: "bg-yellow-100 text-yellow-700",
   Rejected: "bg-red-100 text-red-600",
   Hired: "bg-green-100 text-green-700",
+};
+
+const interviewColor: Record<string, string> = {
+  Scheduled: "bg-sky/30 text-cobalt",
+  Completed: "bg-green-100 text-green-700",
+  Cancelled: "bg-red-100 text-red-600",
 };
 
 async function authGet<T>(path: string, token: string): Promise<T> {
@@ -62,9 +94,11 @@ async function authGet<T>(path: string, token: string): Promise<T> {
 export default function SeekerDashboard() {
   const router = useRouter();
   const { user, token, loading } = useAuth();
-  const [tab, setTab] = useState<"apps" | "saved" | "profile">("apps");
+  const [tab, setTab] = useState<Tab>("apps");
   const [apps, setApps] = useState<Application[]>([]);
   const [saved, setSaved] = useState<Saved[]>([]);
+  const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [rateable, setRateable] = useState<Rateable[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -72,14 +106,18 @@ export default function SeekerDashboard() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      const [a, s, p] = await Promise.all([
+      const [a, s, p, i, r] = await Promise.all([
         authGet<{ applications: Application[] }>("/api/me/applications", token),
         authGet<{ saved_jobs: Saved[] }>("/api/me/saved-jobs", token),
         authGet<Profile>("/api/me/profile", token),
+        authGet<{ interviews: Interview[] }>("/api/me/interviews", token),
+        authGet<{ items: Rateable[] }>("/api/me/rateable", token),
       ]);
       setApps(a.applications);
       setSaved(s.saved_jobs);
       setProfile(p);
+      setInterviews(i.interviews);
+      setRateable(r.items);
     } catch {
       setError("Could not load data. Please try again.");
     }
@@ -95,7 +133,7 @@ export default function SeekerDashboard() {
       router.replace("/employer/dashboard");
       return;
     }
-        if (user.role === "admin") {
+    if (user.role === "admin") {
       router.replace("/admin");
       return;
     }
@@ -147,16 +185,34 @@ export default function SeekerDashboard() {
     }
   }
 
+  async function rateCompany(appId: number, rating: number, review: string) {
+    await apiPost(
+      `/api/me/applications/${appId}/rate`,
+      { rating, review },
+      token
+    );
+    await load();
+  }
+
   const set = (k: keyof Profile, v: string) =>
     setProfile((p) => (p ? { ...p, [k]: v } : p));
 
   if (loading || !user) return null;
 
-  const tabs = [
+  const upcomingCount = interviews.filter(
+    (i) =>
+      i.interview_status === "Scheduled" &&
+      new Date(`${i.scheduled_date}T${i.scheduled_time}`) > new Date()
+  ).length;
+  const toRate = rateable.filter((r) => r.my_rating == null).length;
+
+  const tabs: { id: Tab; label: string }[] = [
     { id: "apps", label: `My Applications (${apps.length})` },
+    { id: "interviews", label: `Interviews (${upcomingCount})` },
+    { id: "reviews", label: `Reviews${toRate ? ` (${toRate})` : ""}` },
     { id: "saved", label: `Saved Jobs (${saved.length})` },
     { id: "profile", label: "Profile" },
-  ] as const;
+  ];
 
   return (
     <div>
@@ -219,6 +275,101 @@ export default function SeekerDashboard() {
                 >
                   {a.app_status}
                 </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "interviews" && (
+          <div className="mt-6 space-y-4">
+            {interviews.length === 0 && (
+              <p className="text-ink/60">
+                No interviews yet. Employers will schedule them after reviewing your application.
+              </p>
+            )}
+            {interviews.map((i) => {
+              const past =
+                new Date(`${i.scheduled_date}T${i.scheduled_time}`) < new Date();
+              return (
+                <div
+                  key={i.interview_id}
+                  className={`rounded-2xl border border-ink/10 p-5 ${
+                    past || i.interview_status !== "Scheduled" ? "opacity-70" : ""
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-lg font-semibold">
+                        {i.title} • {i.company_name}
+                      </div>
+                      <p className="mt-1 text-sm text-ink/60">
+                        📅 {i.scheduled_date} at {i.scheduled_time} • {i.duration_minutes} min •{" "}
+                        {i.interview_type}
+                        {past && i.interview_status === "Scheduled" ? " • Past" : ""}
+                      </p>
+                      {i.interview_location && (
+                        <p className="text-sm text-ink/60">📍 {i.interview_location}</p>
+                      )}
+                      {i.interviewer_name && (
+                        <p className="text-sm text-ink/60">Interviewer: {i.interviewer_name}</p>
+                      )}
+                      {i.notes && (
+                        <p className="mt-1 text-sm italic text-ink/70">“{i.notes}”</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {i.meeting_link && i.interview_status === "Scheduled" && !past && (
+                        <a
+                          href={i.meeting_link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="bg-brand-gradient rounded-full px-5 py-1.5 text-sm font-semibold text-white"
+                        >
+                          Join
+                        </a>
+                      )}
+                      <span
+                        className={`rounded-full px-4 py-1 text-sm font-semibold ${
+                          interviewColor[i.interview_status] || "bg-mist"
+                        }`}
+                      >
+                        {i.interview_status}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === "reviews" && (
+          <div className="mt-6 space-y-4">
+            {rateable.length === 0 && (
+              <p className="text-ink/60">
+                You can rate a company after you complete an interview or get hired.
+              </p>
+            )}
+            {rateable.map((r) => (
+              <div key={r.application_id} className="rounded-2xl border border-ink/10 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-semibold">{r.company_name}</div>
+                    <p className="text-sm text-ink/60">{r.title}</p>
+                  </div>
+                  {r.my_rating != null && (
+                    <div className="text-sm text-ink/60">
+                      You rated: <Stars value={r.my_rating} />
+                    </div>
+                  )}
+                </div>
+                {r.my_rating == null && (
+                  <RateBox
+                    onSubmit={(rating, review) =>
+                      rateCompany(r.application_id, rating, review)
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>
