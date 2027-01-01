@@ -14,7 +14,7 @@ from google_auth import router as google_router
 from logos import router as logos_router
 from notifications import router as notifications_router
 from interviews import router as interviews_router
-
+from ratings import router as ratings_router
 
 app = FastAPI(title="Job Portal API")
 
@@ -36,6 +36,7 @@ app.include_router(google_router)
 app.include_router(logos_router)
 app.include_router(notifications_router)
 app.include_router(interviews_router)
+app.include_router(ratings_router)
 
 class LoginIn(BaseModel):
     email: str

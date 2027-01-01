@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import RateBox from "@/components/RateBox";
+import Stars from "@/components/Stars";
 import { API_URL, logoUrl } from "@/lib/api";
 import { apiPost, useAuth } from "@/lib/auth";
 
@@ -60,7 +62,15 @@ type Interview = {
   last_name: string;
 };
 
-type Tab = "jobs" | "post" | "interviews" | "company";
+type Rateable = {
+  application_id: number;
+  title: string;
+  first_name: string;
+  last_name: string;
+  my_rating: number | null;
+};
+
+type Tab = "jobs" | "post" | "interviews" | "ratings" | "company";
 
 const STATUSES = ["Applied", "Shortlisted", "Interview", "Rejected", "Hired"];
 
@@ -115,6 +125,7 @@ export default function EmployerDashboard() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
   const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [rateable, setRateable] = useState<Rateable[]>([]);
   const [schedFor, setSchedFor] = useState<number | null>(null);
   const [sched, setSched] = useState(emptySched);
   const [schedMsg, setSchedMsg] = useState("");
@@ -153,6 +164,16 @@ export default function EmployerDashboard() {
     }
   }, [token]);
 
+  const loadRateable = useCallback(async () => {
+    if (!token) return;
+    try {
+      const r = await authGet<{ items: Rateable[] }>("/api/employer/rateable", token);
+      setRateable(r.items);
+    } catch {
+      setError("Could not load ratings.");
+    }
+  }, [token]);
+
   useEffect(() => {
     if (loading) return;
     if (!user) {
@@ -167,7 +188,8 @@ export default function EmployerDashboard() {
     loadJobs();
     loadCompany();
     loadInterviews();
-  }, [loading, user, router, loadJobs, loadCompany, loadInterviews]);
+    loadRateable();
+  }, [loading, user, router, loadJobs, loadCompany, loadInterviews, loadRateable]);
 
   function switchTab(t: Tab) {
     setTab(t);
@@ -218,6 +240,7 @@ export default function EmployerDashboard() {
     setApplicants((list) =>
       list.map((a) => (a.application_id === appId ? { ...a, app_status: status } : a))
     );
+    loadRateable();
   }
 
   async function scheduleInterview(e: React.FormEvent) {
@@ -274,9 +297,19 @@ export default function EmployerDashboard() {
         "PUT"
       );
       loadInterviews();
+      loadRateable();
     } catch (err) {
       setError((err as Error).message);
     }
+  }
+
+  async function rateCandidate(appId: number, rating: number, review: string) {
+    await apiPost(
+      `/api/employer/applications/${appId}/rate`,
+      { rating, review },
+      token
+    );
+    await loadRateable();
   }
 
   async function toggle(jobId: number) {
@@ -415,6 +448,7 @@ export default function EmployerDashboard() {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const nowTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const toRate = rateable.filter((r) => r.my_rating == null).length;
 
   return (
     <div>
@@ -446,6 +480,7 @@ export default function EmployerDashboard() {
               ["jobs", `My Jobs (${jobs.length})`],
               ["post", editingId ? "Edit Job" : "Post a Job"],
               ["interviews", `Interviews (${interviews.length})`],
+              ["ratings", `Ratings${toRate ? ` (${toRate})` : ""}`],
               ["company", "Company Profile"],
             ] as [Tab, string][]
           ).map(([id, label]) => (
@@ -785,6 +820,40 @@ export default function EmployerDashboard() {
                       Cancel interview
                     </button>
                   </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {tab === "ratings" && (
+          <div className="mt-6 space-y-4">
+            {rateable.length === 0 && (
+              <p className="text-ink/60">
+                You can rate a candidate after completing an interview or hiring them.
+              </p>
+            )}
+            {rateable.map((r) => (
+              <div key={r.application_id} className="rounded-2xl border border-ink/10 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-semibold">
+                      {fullName(r.first_name, r.last_name)}
+                    </div>
+                    <p className="text-sm text-ink/60">{r.title}</p>
+                  </div>
+                  {r.my_rating != null && (
+                    <div className="text-sm text-ink/60">
+                      You rated: <Stars value={r.my_rating} />
+                    </div>
+                  )}
+                </div>
+                {r.my_rating == null && (
+                  <RateBox
+                    onSubmit={(rating, review) =>
+                      rateCandidate(r.application_id, rating, review)
+                    }
+                  />
                 )}
               </div>
             ))}
