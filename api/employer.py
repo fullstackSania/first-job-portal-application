@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from db import get_conn
 from security import get_current_user
+from notifications import create_notification
 
 router = APIRouter(prefix="/api/employer", tags=["employer"])
 
@@ -133,6 +134,7 @@ def my_jobs(user=Depends(get_current_user)):
     finally:
         conn.close()
 
+
 @router.get("/jobs/{job_id}")
 def get_my_job(job_id: int, user=Depends(get_current_user)):
     conn = get_conn()
@@ -153,6 +155,7 @@ def get_my_job(job_id: int, user=Depends(get_current_user)):
             return job
     finally:
         conn.close()
+
 
 @router.put("/jobs/{job_id}")
 def update_job(job_id: int, data: JobIn, user=Depends(get_current_user)):
@@ -250,6 +253,22 @@ def update_status(application_id: int, data: StatusIn,
             cur.execute("UPDATE applications SET app_status=%s "
                         "WHERE application_id=%s",
                         (data.status, application_id))
+
+            cur.execute("""
+                SELECT s.user_id AS seeker_user_id, j.title, e.company_name
+                FROM applications a
+                JOIN jobs j ON j.job_id = a.job_id
+                JOIN employers e ON e.employer_id = j.employer_id
+                JOIN job_seekers s ON s.seeker_id = a.seeker_id
+                WHERE a.application_id=%s
+            """, (application_id,))
+            info = cur.fetchone()
+            if info:
+                create_notification(
+                    cur, info["seeker_user_id"], "Application update",
+                    f"Your application for {info['title']} at "
+                    f"{info['company_name']} is now: {data.status}.",
+                    "application", application_id)
     finally:
         conn.close()
     return {"message": "Status updated", "status": data.status}

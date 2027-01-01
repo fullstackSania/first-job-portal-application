@@ -45,7 +45,22 @@ type Company = {
   logo_path: string | null;
 };
 
-type Tab = "jobs" | "post" | "company";
+type Interview = {
+  interview_id: number;
+  scheduled_date: string;
+  scheduled_time: string;
+  duration_minutes: number;
+  interview_type: string;
+  meeting_link: string | null;
+  interview_location: string | null;
+  interview_status: string;
+  result: string | null;
+  title: string;
+  first_name: string;
+  last_name: string;
+};
+
+type Tab = "jobs" | "post" | "interviews" | "company";
 
 const STATUSES = ["Applied", "Shortlisted", "Interview", "Rejected", "Hired"];
 
@@ -63,6 +78,22 @@ const emptyJob = {
   education_required: "",
   closing_date: "",
 };
+
+const emptySched = {
+  scheduled_date: "",
+  scheduled_time: "",
+  duration_minutes: "60",
+  interview_type: "Online",
+  meeting_link: "",
+  interview_location: "",
+  interviewer_name: "",
+  notes: "",
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+const fullName = (first: string, last: string) =>
+  `${first} ${last && last !== "-" ? last : ""}`.trim();
 
 async function authGet<T>(path: string, token: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
@@ -83,6 +114,10 @@ export default function EmployerDashboard() {
   const [form, setForm] = useState(emptyJob);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
+  const [interviews, setInterviews] = useState<Interview[]>([]);
+  const [schedFor, setSchedFor] = useState<number | null>(null);
+  const [sched, setSched] = useState(emptySched);
+  const [schedMsg, setSchedMsg] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
@@ -105,6 +140,19 @@ export default function EmployerDashboard() {
     }
   }, [token]);
 
+  const loadInterviews = useCallback(async () => {
+    if (!token) return;
+    try {
+      const r = await authGet<{ interviews: Interview[] }>(
+        "/api/employer/interviews",
+        token
+      );
+      setInterviews(r.interviews);
+    } catch {
+      setError("Could not load interviews.");
+    }
+  }, [token]);
+
   useEffect(() => {
     if (loading) return;
     if (!user) {
@@ -118,7 +166,8 @@ export default function EmployerDashboard() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadJobs();
     loadCompany();
-  }, [loading, user, router, loadJobs, loadCompany]);
+    loadInterviews();
+  }, [loading, user, router, loadJobs, loadCompany, loadInterviews]);
 
   function switchTab(t: Tab) {
     setTab(t);
@@ -142,6 +191,7 @@ export default function EmployerDashboard() {
     );
     setApplicants(r.applications);
     setOpenJob(jobId);
+    setSchedFor(null);
   }
 
   async function downloadResume(seekerId: number, name: string | null) {
@@ -168,6 +218,65 @@ export default function EmployerDashboard() {
     setApplicants((list) =>
       list.map((a) => (a.application_id === appId ? { ...a, app_status: status } : a))
     );
+  }
+
+  async function scheduleInterview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token || !schedFor) return;
+    setSchedMsg("");
+
+    const when = new Date(`${sched.scheduled_date}T${sched.scheduled_time}`);
+    if (isNaN(when.getTime()) || when <= new Date()) {
+      setSchedMsg("Please choose a future date and time.");
+      return;
+    }
+    const duration = Number(sched.duration_minutes) || 60;
+    if (duration < 15 || duration > 240) {
+      setSchedMsg("Duration must be between 15 and 240 minutes.");
+      return;
+    }
+
+    try {
+      await apiPost(
+        `/api/employer/applications/${schedFor}/interview`,
+        {
+          ...sched,
+          duration_minutes: duration,
+          meeting_link: sched.meeting_link || null,
+          interview_location: sched.interview_location || null,
+          interviewer_name: sched.interviewer_name || null,
+          notes: sched.notes || null,
+        },
+        token
+      );
+      setApplicants((list) =>
+        list.map((a) =>
+          a.application_id === schedFor ? { ...a, app_status: "Interview" } : a
+        )
+      );
+      setSchedFor(null);
+      setSched(emptySched);
+      setMsg("Interview scheduled ✔ The candidate has been notified.");
+      loadInterviews();
+    } catch (err) {
+      setSchedMsg((err as Error).message);
+    }
+  }
+
+  async function updateInterview(id: number, status: string, result?: string) {
+    if (!token) return;
+    setError("");
+    try {
+      await apiPost(
+        `/api/employer/interviews/${id}/status`,
+        { status, result: result ?? null },
+        token,
+        "PUT"
+      );
+      loadInterviews();
+    } catch (err) {
+      setError((err as Error).message);
+    }
   }
 
   async function toggle(jobId: number) {
@@ -289,12 +398,23 @@ export default function EmployerDashboard() {
     setForm((p) => ({ ...p, [k]: v }));
   const c = (k: keyof Company, v: string) =>
     setCompany((p) => (p ? { ...p, [k]: v } : p));
+  const s = (k: keyof typeof emptySched, v: string) =>
+    setSched((p) => ({ ...p, [k]: v }));
 
   if (loading || !user) return null;
 
   const input =
     "mt-1 w-full rounded-xl border border-ink/15 px-4 py-2.5 outline-none focus:border-brand";
   const logo = logoUrl(company?.logo_path);
+  const interviewColor: Record<string, string> = {
+    Scheduled: "bg-sky/30 text-cobalt",
+    Completed: "bg-green-100 text-green-700",
+    Cancelled: "bg-red-100 text-red-600",
+  };
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const nowTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
   return (
     <div>
@@ -325,6 +445,7 @@ export default function EmployerDashboard() {
             [
               ["jobs", `My Jobs (${jobs.length})`],
               ["post", editingId ? "Edit Job" : "Post a Job"],
+              ["interviews", `Interviews (${interviews.length})`],
               ["company", "Company Profile"],
             ] as [Tab, string][]
           ).map(([id, label]) => (
@@ -401,7 +522,7 @@ export default function EmployerDashboard() {
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <div className="font-semibold">
-                              {a.first_name} {a.last_name}
+                              {fullName(a.first_name, a.last_name)}
                             </div>
                             <div className="text-sm text-ink/60">
                               {a.email} • {a.phone || "no phone"} • {a.city || ""}
@@ -415,25 +536,121 @@ export default function EmployerDashboard() {
                                 “{a.cover_letter}”
                               </p>
                             )}
-                            {a.resume_filename && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {a.resume_filename && (
+                                <button
+                                  onClick={() => downloadResume(a.seeker_id, a.resume_filename)}
+                                  className="rounded-full border border-brand px-4 py-1 text-sm font-medium text-brand hover:bg-brand hover:text-white"
+                                >
+                                  ⬇ Download resume
+                                </button>
+                              )}
                               <button
-                                onClick={() => downloadResume(a.seeker_id, a.resume_filename)}
-                                className="mt-2 rounded-full border border-brand px-4 py-1 text-sm font-medium text-brand hover:bg-brand hover:text-white"
+                                onClick={() => {
+                                  setSchedFor(schedFor === a.application_id ? null : a.application_id);
+                                  setSchedMsg("");
+                                }}
+                                className="rounded-full border border-violet px-4 py-1 text-sm font-medium text-violet hover:bg-violet hover:text-white"
                               >
-                                ⬇ Download resume
+                                📅 Schedule interview
                               </button>
-                            )}
+                            </div>
                           </div>
                           <select
                             value={a.app_status}
                             onChange={(e) => changeStatus(a.application_id, e.target.value)}
                             className="rounded-lg border border-ink/15 bg-white px-3 py-2"
                           >
-                            {STATUSES.map((s) => (
-                              <option key={s}>{s}</option>
+                            {STATUSES.map((st) => (
+                              <option key={st}>{st}</option>
                             ))}
                           </select>
                         </div>
+
+                        {schedFor === a.application_id && (
+                          <form
+                            onSubmit={scheduleInterview}
+                            className="mt-4 grid gap-3 rounded-xl bg-white p-4 md:grid-cols-2"
+                          >
+                            <label className="text-sm font-medium">
+                              Date
+                              <input
+                                required
+                                type="date"
+                                min={todayStr}
+                                value={sched.scheduled_date}
+                                onChange={(e) => s("scheduled_date", e.target.value)}
+                                className={input}
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              Time
+                              <input
+                                required
+                                type="time"
+                                min={sched.scheduled_date === todayStr ? nowTime : undefined}
+                                value={sched.scheduled_time}
+                                onChange={(e) => s("scheduled_time", e.target.value)}
+                                className={input}
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              Type
+                              <select value={sched.interview_type} onChange={(e) => s("interview_type", e.target.value)} className={input}>
+                                {["Online", "On-site", "Phone"].map((t) => (
+                                  <option key={t}>{t}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="text-sm font-medium">
+                              Duration (minutes)
+                              <input
+                                type="number"
+                                min={15}
+                                max={240}
+                                value={sched.duration_minutes}
+                                onChange={(e) => s("duration_minutes", e.target.value)}
+                                className={input}
+                              />
+                            </label>
+                            {sched.interview_type === "Online" ? (
+                              <label className="text-sm font-medium md:col-span-2">
+                                Meeting link
+                                <input
+                                  required
+                                  value={sched.meeting_link}
+                                  onChange={(e) => s("meeting_link", e.target.value)}
+                                  placeholder="https://meet.google.com/..."
+                                  className={input}
+                                />
+                              </label>
+                            ) : sched.interview_type === "On-site" ? (
+                              <label className="text-sm font-medium md:col-span-2">
+                                Location
+                                <input
+                                  required
+                                  value={sched.interview_location}
+                                  onChange={(e) => s("interview_location", e.target.value)}
+                                  className={input}
+                                />
+                              </label>
+                            ) : null}
+                            <label className="text-sm font-medium">
+                              Interviewer name
+                              <input value={sched.interviewer_name} onChange={(e) => s("interviewer_name", e.target.value)} className={input} />
+                            </label>
+                            <label className="text-sm font-medium">
+                              Notes
+                              <input value={sched.notes} onChange={(e) => s("notes", e.target.value)} className={input} />
+                            </label>
+                            <div className="flex items-center gap-4 md:col-span-2">
+                              <button className="bg-brand-gradient rounded-xl px-6 py-2.5 font-semibold text-white">
+                                Schedule
+                              </button>
+                              {schedMsg && <span className="text-sm text-red-600">{schedMsg}</span>}
+                            </div>
+                          </form>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -491,7 +708,7 @@ export default function EmployerDashboard() {
             </label>
             <label className="text-sm font-medium">
               Closing date
-              <input type="date" value={form.closing_date} onChange={(e) => f("closing_date", e.target.value)} className={input} />
+              <input type="date" min={todayStr} value={form.closing_date} onChange={(e) => f("closing_date", e.target.value)} className={input} />
             </label>
             <label className="text-sm font-medium md:col-span-2">
               Skills (comma separated)
@@ -513,6 +730,65 @@ export default function EmployerDashboard() {
               {msg && <span className="font-medium text-green-600">{msg}</span>}
             </div>
           </form>
+        )}
+
+        {tab === "interviews" && (
+          <div className="mt-6 space-y-4">
+            {interviews.length === 0 && (
+              <p className="text-ink/60">
+                No interviews yet. Open a job&apos;s applicants and click Schedule interview.
+              </p>
+            )}
+            {interviews.map((i) => (
+              <div key={i.interview_id} className="rounded-2xl border border-ink/10 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-semibold">
+                      {fullName(i.first_name, i.last_name)} • {i.title}
+                    </div>
+                    <p className="text-sm text-ink/60">
+                      📅 {i.scheduled_date} at {i.scheduled_time} • {i.duration_minutes} min •{" "}
+                      {i.interview_type}
+                      {i.meeting_link ? ` • ${i.meeting_link}` : ""}
+                      {i.interview_location ? ` • ${i.interview_location}` : ""}
+                    </p>
+                    {i.interview_status === "Completed" && (
+                      <p className="mt-1 text-sm">Result: <b>{i.result}</b></p>
+                    )}
+                  </div>
+                  <span
+                    className={`rounded-full px-4 py-1 text-sm font-semibold ${
+                      interviewColor[i.interview_status] || "bg-mist"
+                    }`}
+                  >
+                    {i.interview_status}
+                  </span>
+                </div>
+                {i.interview_status === "Scheduled" && (
+                  <div className="mt-4 flex flex-wrap gap-2 text-sm">
+                    <button
+                      onClick={() => updateInterview(i.interview_id, "Completed", "Passed")}
+                      className="rounded-full border border-green-400 px-4 py-1.5 text-green-700"
+                    >
+                      Completed: Passed
+                    </button>
+                    <button
+                      onClick={() => updateInterview(i.interview_id, "Completed", "Failed")}
+                      className="rounded-full border border-ink/20 px-4 py-1.5"
+                    >
+                      Completed: Failed
+                    </button>
+                    <button
+                      onClick={() => updateInterview(i.interview_id, "Cancelled")}
+                      className="rounded-full border border-red-300 px-4 py-1.5 text-red-500"
+                    >
+                      Cancel interview
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         )}
 
         {tab === "company" && company && (

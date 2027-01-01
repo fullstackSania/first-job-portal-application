@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
+import NotificationBell from "@/components/NotificationBell";
 
 const links = [
   { href: "/", label: "Home" },
@@ -15,7 +16,11 @@ export default function Navbar() {
   const { user, logout, loading } = useAuth();
 
   const dashboard =
-    user?.role === "employer" ? "/employer/dashboard" : "/dashboard";
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "employer"
+      ? "/employer/dashboard"
+      : "/dashboard";
 
   return (
     <header className="sticky top-0 z-50 border-b border-ink/5 bg-white/80 backdrop-blur">
@@ -53,6 +58,7 @@ export default function Navbar() {
           )}
           {user && (
             <>
+              {user.role !== "admin" && <NotificationBell />}
               <span className="font-medium">Hi, {user.name.split(" ")[0]}</span>
               <button
                 onClick={logout}
